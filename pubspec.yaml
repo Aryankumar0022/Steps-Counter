@@ -1,0 +1,28 @@
+name: steptrack
+description: A privacy-first, offline step tracker for Android and iOS.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1
+  fl_chart: ^0.69.0
+  flutter_local_notifications: ^17.2.3
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  pedometer: ^4.1.1
+  permission_handler: ^11.3.1
+  sensors_plus: ^6.1.1
+  timezone: ^0.9.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
