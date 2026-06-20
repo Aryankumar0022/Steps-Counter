@@ -8,6 +8,8 @@ import '../features/home/domain/step_state.dart';
 import '../features/home/presentation/home_controller.dart';
 import '../features/notifications/data/daily_reminder_service.dart';
 import '../features/sensors/data/pedometer_sensor.dart';
+import '../features/settings/data/permission_provider.dart';
+import '../features/settings/data/permission_service.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../features/settings/presentation/settings_controller.dart';
 import '../features/trends/data/trends_repository.dart';
@@ -55,3 +57,15 @@ final trendRecordsProvider =
     FutureProvider.family<List<DailyStepRecord>, TrendRange>(
       (ref, range) => ref.watch(trendsRepositoryProvider).history(range),
     );
+
+// ── Permissions ──────────────────────────────────────────────────────────
+
+final permissionServiceProvider = Provider<PermissionService>(
+  (ref) => PermissionService(),
+);
+
+final permissionControllerProvider =
+    StateNotifierProvider<PermissionController, PermissionState>(
+      (ref) => PermissionController(ref.watch(permissionServiceProvider)),
+    );
+

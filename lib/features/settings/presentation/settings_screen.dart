@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/utils/formatters.dart';
@@ -34,6 +35,12 @@ class _SettingsContent extends ConsumerWidget {
     children: [
       Text('Settings', style: Theme.of(context).textTheme.headlineMedium),
       const SizedBox(height: 28),
+      // ── Permissions section (at the top for visibility) ──
+      const SectionTitle('Permissions'),
+      const SizedBox(height: 8),
+      const _PermissionsSection(),
+      const SizedBox(height: 24),
+      // ── Appearance ──
       const SectionTitle('Appearance'),
       const SizedBox(height: 8),
       Card(
@@ -198,6 +205,176 @@ class _SettingsContent extends ConsumerWidget {
     ],
   );
 }
+
+// ── Permissions section ──────────────────────────────────────────────────
+
+/// Self-contained permissions section that:
+///   • Shows live status of each required permission.
+///   • Provides a "Grant All" button or "Open Settings" if permanently denied.
+///   • Automatically re-checks when the app resumes from the background.
+class _PermissionsSection extends ConsumerStatefulWidget {
+  const _PermissionsSection();
+
+  @override
+  ConsumerState<_PermissionsSection> createState() =>
+      _PermissionsSectionState();
+}
+
+class _PermissionsSectionState extends ConsumerState<_PermissionsSection>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Re-check permissions when the user returns from system settings.
+    if (state == AppLifecycleState.resumed) {
+      ref.read(permissionControllerProvider.notifier).refresh();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final permState = ref.watch(permissionControllerProvider);
+    final colors = Theme.of(context).colorScheme;
+
+    return Card(
+      child: Column(
+        children: [
+          _PermissionTile(
+            icon: Icons.directions_walk,
+            title: 'Step tracking',
+            subtitle: _statusLabel(permState.activityRecognition),
+            status: permState.activityRecognition,
+          ),
+          const Divider(height: 1),
+          _PermissionTile(
+            icon: Icons.notifications_outlined,
+            title: 'Notifications',
+            subtitle: _statusLabel(permState.notification),
+            status: permState.notification,
+          ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: SizedBox(
+              width: double.infinity,
+              child: permState.isLoading
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(8),
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    )
+                  : permState.allGranted
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.check_circle,
+                                color: colors.primary, size: 20),
+                            const SizedBox(width: 8),
+                            Text(
+                              'All permissions granted',
+                              style: TextStyle(color: colors.primary),
+                            ),
+                          ],
+                        )
+                      : permState.anyPermanentlyDenied
+                          ? FilledButton.icon(
+                              icon: const Icon(Icons.settings),
+                              label: const Text('Open App Settings'),
+                              onPressed: () => ref
+                                  .read(permissionControllerProvider.notifier)
+                                  .openSettings(),
+                            )
+                          : FilledButton.icon(
+                              icon: const Icon(Icons.shield_outlined),
+                              label: const Text('Grant All Permissions'),
+                              onPressed: () async {
+                                await ref
+                                    .read(
+                                        permissionControllerProvider.notifier)
+                                    .requestAll();
+                                // After granting, restart the step counter
+                                // so it picks up the new permissions.
+                                if (mounted) {
+                                  // ignore: unused_result
+                                  ref.refresh(homeControllerProvider);
+                                }
+                              },
+                            ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _statusLabel(PermissionStatus status) {
+    if (status.isGranted) return 'Granted';
+    if (status.isPermanentlyDenied) return 'Denied – tap Open App Settings';
+    if (status.isDenied) return 'Not granted';
+    if (status.isRestricted) return 'Restricted by device policy';
+    return 'Unknown';
+  }
+}
+
+class _PermissionTile extends StatelessWidget {
+  const _PermissionTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.status,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final PermissionStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final granted = status.isGranted;
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: granted
+            ? colors.primaryContainer
+            : colors.errorContainer,
+        foregroundColor: granted
+            ? colors.onPrimaryContainer
+            : colors.onErrorContainer,
+        child: Icon(icon, size: 20),
+      ),
+      title: Text(title),
+      subtitle: Text(
+        subtitle,
+        style: TextStyle(
+          color: granted ? colors.primary : colors.error,
+        ),
+      ),
+      trailing: Icon(
+        granted ? Icons.check_circle : Icons.error_outline,
+        color: granted ? colors.primary : colors.error,
+      ),
+    );
+  }
+}
+
+// ── Existing helper functions (unchanged) ────────────────────────────────
 
 String _themeName(AppThemeMode mode) => switch (mode) {
   AppThemeMode.system => 'System',

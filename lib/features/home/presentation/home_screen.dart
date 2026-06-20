@@ -21,13 +21,17 @@ class HomeScreen extends ConsumerWidget {
     final settings =
         ref.watch(settingsControllerProvider).valueOrNull ??
         AppSettings.defaults();
+    final permState = ref.watch(permissionControllerProvider);
     final metrics = const AnalyticsCalculator().calculate(
       steps: state.steps,
       settings: settings,
     );
     return SafeArea(
       child: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(homeControllerProvider),
+        onRefresh: () async {
+          ref.invalidate(homeControllerProvider);
+          await ref.read(permissionControllerProvider.notifier).refresh();
+        },
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
@@ -45,6 +49,18 @@ class HomeScreen extends ConsumerWidget {
                     style: Theme.of(context).textTheme.bodyLarge,
                   ),
                   const SizedBox(height: 28),
+                  // ── Permission banner ──
+                  if (!permState.isLoading &&
+                      !permState.stepsPermissionGranted)
+                    _PermissionBanner(
+                      onGrant: () async {
+                        await ref
+                            .read(permissionControllerProvider.notifier)
+                            .requestAll();
+                        // ignore: unused_result
+                        ref.refresh(homeControllerProvider);
+                      },
+                    ),
                   Center(child: _ProgressSummary(state: state)),
                   const SizedBox(height: 28),
                   _StatusCard(state: state),
@@ -64,6 +80,47 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows a compact banner when step-tracking permission is missing.
+class _PermissionBanner extends StatelessWidget {
+  const _PermissionBanner({required this.onGrant});
+  final VoidCallback onGrant;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Material(
+        borderRadius: BorderRadius.circular(14),
+        color: colors.errorContainer,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onGrant,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Icon(Icons.shield_outlined,
+                    color: colors.onErrorContainer, size: 22),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Tap to grant step tracking permission for best accuracy',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: colors.onErrorContainer,
+                        ),
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: colors.onErrorContainer),
+              ],
+            ),
+          ),
         ),
       ),
     );
