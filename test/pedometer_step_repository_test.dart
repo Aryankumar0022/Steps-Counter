@@ -68,6 +68,9 @@ class FakePedometerSensor implements PedometerSensor {
   Stream<SensorReading> get readings => _readingsController.stream;
 
   @override
+  bool get isFallbackMode => false;
+
+  @override
   Future<void> start() async {}
 
   @override
